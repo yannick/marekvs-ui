@@ -1,0 +1,56 @@
+# marekvs-ui next to a marekvs StatefulSet (the one in the marekvs repo's k8s/).
+# Admin is off until you add a Secret named marekvs-ui with key admin-token.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: marekvs-ui
+  labels: { app: marekvs-ui }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: marekvs-ui }
+  template:
+    metadata:
+      labels: { app: marekvs-ui }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ui
+          image: ghcr.io/yannick/marekvs-ui:latest
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - name: MAREKVS_UI_SEEDS
+              value: marekvs-0.marekvs:6379,marekvs-1.marekvs:6379
+            - name: MAREKVS_UI_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef: { name: marekvs-ui, key: admin-token, optional: true }
+            - name: MAREKVS_UI_NODE_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef: { name: marekvs-ui, key: node-admin-token, optional: true }
+            - name: MAREKVS_UI_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: marekvs-ui, key: password, optional: true }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: marekvs-ui
+spec:
+  selector: { app: marekvs-ui }
+  ports:
+    - { name: http, port: 80, targetPort: http }

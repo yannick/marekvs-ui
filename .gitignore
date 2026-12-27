@@ -1,0 +1,7 @@
+/target
+/web/node_modules
+/web/dist
+/web/src/gen
+.DS_Store
+/web/src/styles/tokens.css
+/web/src/design/tokens.ts

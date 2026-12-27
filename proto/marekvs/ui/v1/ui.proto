@@ -1,0 +1,273 @@
+syntax = "proto3";
+
+// The marekvs-ui API. The browser talks to it over gRPC-Web; every live view
+// is a server stream, so changes show up as soon as the server sees them.
+package marekvs.ui.v1;
+
+// ---------------------------------------------------------------- fleet ----
+
+service Fleet {
+  // First a Snapshot (catalog, topology, kept history), then a Tick per
+  // poll and a Topology whenever membership or ownership changes.
+  rpc Watch(WatchRequest) returns (stream FleetEvent);
+}
+
+message WatchRequest {
+  // History to include in the snapshot; 0 sends everything kept.
+  uint32 history_seconds = 1;
+}
+
+message FleetEvent {
+  oneof event {
+    Snapshot snapshot = 1;
+    Tick tick = 2;
+    Topology topology = 3;
+  }
+}
+
+message Snapshot {
+  ServerInfo server = 1;
+  // The order of this list is the order of NodeSample.values.
+  repeated Series series = 2;
+  Topology topology = 3;
+  repeated Tick history = 4;
+}
+
+message ServerInfo {
+  string version = 1;
+  uint32 interval_ms = 2;
+  uint32 history_seconds = 3;
+  // Admin calls are refused unless the server has an admin token.
+  bool admin_enabled = 4;
+  // Draining needs marekvs's own admin token, if it has one.
+  bool drain_enabled = 5;
+  repeated string seeds = 6;
+}
+
+message Series {
+  string id = 1;
+  string label = 2;
+  // One of: ops, seconds, bytes, bytes_per_s, count, ratio, per_s.
+  string unit = 3;
+  // How to combine nodes into a cluster figure: "sum", "max" or "avg".
+  string combine = 4;
+}
+
+message Tick {
+  int64 ts_ms = 1;
+  repeated NodeSample nodes = 2;
+}
+
+message NodeSample {
+  uint32 node = 1;
+  bool up = 2;
+  // Aligned with Snapshot.series; NaN when unknown.
+  repeated double values = 3;
+  // Busiest commands this interval.
+  repeated CommandStat commands = 4;
+  string error = 5;
+}
+
+message CommandStat {
+  string cmd = 1;
+  double ops = 2;
+  double p99_seconds = 3;
+  double errors = 4;
+}
+
+message Topology {
+  int64 ts_ms = 1;
+  uint64 epoch = 2;
+  repeated Node nodes = 3;
+  // Per partition: its owners, primary first, flattened. owner_offsets[i]
+  // is where partition i starts in owners; a partition with no owners has
+  // owner_offsets[i] == owner_offsets[i+1].
+  repeated uint32 owners = 4;
+  repeated uint32 owner_offsets = 5;
+  // Partitions with fewer owners than the most common replica count.
+  uint32 underreplicated = 6;
+  string error = 7;
+}
+
+message Node {
+  uint32 id = 1;
+  string resp_addr = 2;
+  string metrics_addr = 3;
+  // joining, active or leaving.
+  string phase = 4;
+  uint64 generation = 5;
+  string version = 6;
+  bool up = 7;
+  uint32 primary_partitions = 8;
+  uint32 owned_partitions = 9;
+}
+
+// ------------------------------------------------------------- explorer ----
+
+service Explorer {
+  // Walk the whole cluster's keyspace once, sizing every key, and stream the
+  // growing prefix tree. The last message has done = true.
+  rpc Scan(ScanRequest) returns (stream ScanProgress);
+  // A part of a finished or running scan's tree.
+  rpc Tree(TreeRequest) returns (TreeNode);
+  // A key's details now, then again whenever they change.
+  rpc Inspect(InspectRequest) returns (stream KeyDetail);
+}
+
+message ScanRequest {
+  // A SCAN MATCH pattern; empty means every key.
+  string match = 1;
+  // Splits keys into a tree; empty means ":".
+  string delimiter = 2;
+  // Stop after this many keys; 0 means the server's default.
+  uint64 max_keys = 3;
+  // Depth of the tree sent with each progress message.
+  uint32 depth = 4;
+}
+
+message ScanProgress {
+  string scan_id = 1;
+  uint64 keys = 2;
+  uint64 bytes = 3;
+  bool done = 4;
+  // Ended at max_keys before the keyspace did.
+  bool truncated = 5;
+  // False when the cluster has no MEMORY USAGE: sizes are then 0.
+  bool sizes_exact = 6;
+  double elapsed_seconds = 7;
+  TreeNode root = 8;
+  repeated NodeScan nodes = 9;
+  string error = 10;
+}
+
+message NodeScan {
+  uint32 node = 1;
+  uint64 keys = 2;
+  bool done = 3;
+  string error = 4;
+}
+
+message TreeRequest {
+  string scan_id = 1;
+  // Segments from the root, without delimiters.
+  repeated string path = 2;
+  uint32 depth = 3;
+  // Children and keys per level; 0 means 200.
+  uint32 limit = 4;
+}
+
+message TreeNode {
+  string name = 1;
+  repeated string path = 2;
+  uint64 keys = 3;
+  uint64 bytes = 4;
+  repeated TreeNode children = 5;
+  // The largest keys directly at this level.
+  repeated KeyLeaf leaves = 6;
+  // Keys and bytes in children and leaves not listed.
+  uint64 other_keys = 7;
+  uint64 other_bytes = 8;
+  repeated TypeCount types = 9;
+  // This level stands for many ids collapsed into one, like user:*.
+  bool collapsed = 10;
+}
+
+message KeyLeaf {
+  bytes key = 1;
+  uint64 bytes = 2;
+  string type = 3;
+}
+
+message TypeCount {
+  string type = 1;
+  uint64 keys = 2;
+  uint64 bytes = 3;
+}
+
+message InspectRequest {
+  bytes key = 1;
+  // Elements to read; 0 means 100.
+  uint32 count = 2;
+  // Where to start: an offset for lists, sorted sets and streams, a SCAN
+  // cursor for hashes and sets.
+  string cursor = 3;
+}
+
+message KeyDetail {
+  bytes key = 1;
+  bool exists = 2;
+  string type = 3;
+  // -1: no expiry.
+  int64 ttl_ms = 4;
+  int64 bytes = 5;
+  uint64 length = 6;
+  string encoding = 7;
+  // The node that answered.
+  uint32 node = 8;
+  // Strings, JSON (as text) and HyperLogLog counts.
+  bytes text = 9;
+  // Hashes, sets, sorted sets, lists and streams.
+  repeated Entry entries = 10;
+  // Where the next page starts; empty at the end.
+  string next_cursor = 11;
+  bool text_truncated = 12;
+  int64 read_at_ms = 13;
+}
+
+message Entry {
+  // Hash field, set or sorted-set member, list index or stream id.
+  bytes key = 1;
+  // Hash value, or a stream entry's fields as "f v f v".
+  bytes value = 2;
+  double score = 3;
+  repeated bytes fields = 4;
+}
+
+// ---------------------------------------------------------------- admin ----
+
+// Every call needs "authorization: Bearer <MAREKVS_UI_ADMIN_TOKEN>".
+service Admin {
+  // Run one command on a node (or any node when node is unset).
+  rpc Exec(ExecRequest) returns (ExecResponse);
+  // Drain a node before taking it away, or undo that.
+  rpc Drain(DrainRequest) returns (DrainResponse);
+}
+
+message ExecRequest {
+  repeated bytes args = 1;
+  optional uint32 node = 2;
+}
+
+message ExecResponse {
+  RespValue reply = 1;
+  double took_ms = 2;
+  uint32 node = 3;
+}
+
+message RespValue {
+  oneof kind {
+    string simple = 1;
+    string error = 2;
+    int64 integer = 3;
+    bytes bulk = 4;
+    bool null = 5;
+    RespArray array = 6;
+    double double = 7;
+    bool boolean = 8;
+    RespMap map = 9;
+  }
+}
+
+message RespArray { repeated RespValue items = 1; }
+message RespMap { repeated RespPair pairs = 1; }
+message RespPair {
+  RespValue key = 1;
+  RespValue value = 2;
+}
+
+message DrainRequest {
+  uint32 node = 1;
+  bool undrain = 2;
+}
+
+message DrainResponse { string message = 1; }

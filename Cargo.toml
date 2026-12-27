@@ -1,0 +1,38 @@
+[package]
+name = "marekvs-ui"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+description = "Live fleet status, metrics and a keyspace explorer for marekvs, in one binary"
+repository = "https://github.com/yannick/marekvs-ui"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+http = "1"
+mime_guess = "2"
+parking_lot = "0.12"
+prost = "0.14"
+redis = { version = "1.8", default-features = false, features = ["aio", "tokio-comp"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+rust-embed = { version = "8", features = ["include-exclude"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tonic = { version = "0.14", default-features = false, features = ["codegen", "router", "transport"] }
+tonic-prost = "0.14"
+tonic-web = "0.14"
+tower = { version = "0.5", default-features = false, features = ["util"] }
+tower-http = { version = "0.7", features = ["compression-br", "compression-gzip", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+[build-dependencies]
+protox = "0.10"
+tonic-prost-build = "0.14"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

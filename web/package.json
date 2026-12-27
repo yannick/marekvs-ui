@@ -1,0 +1,36 @@
+{
+  "name": "marekvs-ui-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "tokens": "node ../design/build.mjs",
+    "gen": "cd .. && web/node_modules/.bin/buf generate",
+    "prepare-src": "npm run tokens && npm run gen",
+    "dev": "npm run prepare-src && vite",
+    "check": "npm run prepare-src && tsc --noEmit",
+    "build": "npm run prepare-src && tsc --noEmit && vite build",
+    "test": "npm run prepare-src && vitest run"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.4.2",
+    "@connectrpc/connect-web": "2.4.2",
+    "@fontsource-variable/jetbrains-mono": "6.0.1",
+    "d3-hierarchy": "3.1.3",
+    "solid-js": "1.9.21",
+    "uplot": "1.6.32"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "1.76.0",
+    "@bufbuild/protoc-gen-es": "2.17.0",
+    "@types/d3-hierarchy": "3.1.7",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vite-plugin-solid": "2.11.17",
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "parse5": "^8.1.1"
+  }
+}
