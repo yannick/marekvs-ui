@@ -317,8 +317,12 @@ impl Cluster {
                 .filter_map(|n| items(n).get(2).and_then(bulk_str))
                 .filter_map(|h| u32::from_str_radix(&h, 16).ok())
                 .collect();
-            for pid in (start as usize >> 2)..=((end as usize) >> 2).min(PARTITIONS - 1) {
-                out.owners[pid] = owners.clone();
+            let (first, last) = (
+                (start as usize) >> 2,
+                ((end as usize) >> 2).min(PARTITIONS - 1),
+            );
+            if first <= last {
+                out.owners[first..=last].fill(owners);
             }
         }
         Ok(out)
