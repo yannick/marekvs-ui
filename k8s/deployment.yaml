@@ -24,7 +24,7 @@ spec:
             - { name: http, containerPort: 8080 }
           env:
             - name: MAREKVS_UI_SEEDS
-              value: marekvs-0.marekvs:6379,marekvs-1.marekvs:6379
+              value: marekvs-0.marekvs-headless:6379,marekvs-1.marekvs-headless:6379
             - name: MAREKVS_UI_ADMIN_TOKEN
               valueFrom:
                 secretKeyRef: { name: marekvs-ui, key: admin-token, optional: true }
