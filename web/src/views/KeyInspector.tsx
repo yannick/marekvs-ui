@@ -166,7 +166,7 @@ export function KeyInspector(props: { key: Uint8Array; onClose: () => void }) {
             </Show>
             <Tag tone={ttlLeft() != null ? "warn" : undefined}>{ttlLeft() != null ? `expires in ${duration(ttlLeft()!)}` : "no expiry"}</Tag>
             <span class="mk-muted" style={{ "margin-left": "auto", "font-size": "var(--mk-font-size-xs)" }}>
-              live · node {d()!.node} · {new Date(Number(d()!.readAtMs)).toLocaleTimeString()}
+              live · node {d()!.node} · {new Date(Number(d()!.readAtMs)).toLocaleTimeString([], { hourCycle: "h23" })}
             </span>
           </div>
           <dl class="mk-kv">

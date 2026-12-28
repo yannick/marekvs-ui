@@ -17,6 +17,13 @@ Live fleet status, metrics and a keyspace explorer for
   and sorted-set members, list elements, JSON documents and expiry; delete
   keys; run commands.
 
+![Fleet: live metrics per node, the nodes table](docs/screenshots/fleet.png)
+
+| | |
+|---|---|
+| ![Explorer: the keyspace as a treemap by prefix and size](docs/screenshots/explorer.png) | ![A key, live: its value updates as it changes](docs/screenshots/key.png) |
+| ![Partitions by owner, traffic and replication, dark theme](docs/screenshots/fleet-dark.png) | ![A node: its busiest commands and every series](docs/screenshots/node-dark.png) |
+
 The browser talks to the server over gRPC-Web. Every live view is a server
 stream: metrics arrive as the server polls them (each second by default),
 keys as soon as they change.

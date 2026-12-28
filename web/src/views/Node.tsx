@@ -65,7 +65,7 @@ export function NodeView(props: { id: number }) {
             <Stat label="Commands" value={num(current("ops", n().id))} unit="/s" foot={`${num(current("errors", n().id))}/s errors`} />
             <Stat label="p99" value={seconds(current("p99", n().id))} foot={`p50 ${seconds(current("p50", n().id))}`} />
             <Stat label="Clients" value={int(current("clients", n().id))} />
-            <Stat label="Stored" value={bytes(current("db_bytes", n().id))} foot={`${num(current("entries", n().id))} records`} />
+            <Stat label="In tables" value={bytes(current("db_bytes", n().id))} foot={`${num(current("entries", n().id))} records flushed`} />
             <Stat label="Disk" value={bytes(current("disk_used", n().id))} foot={`of ${bytes(current("disk_total", n().id))}`} />
             <Stat label="Partitions" value={int(n().primaryPartitions)} unit={`/ ${int(n().ownedPartitions)}`} foot="primary / owned" />
             <Stat label="Uptime" value={duration(current("uptime", n().id))} foot={`cache hits ${pct(current("cache_hit", n().id))}`} />
